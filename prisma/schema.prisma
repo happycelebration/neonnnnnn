@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  matches   Player[]
+}
+
+model Match {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  mode        String   // "tournament" | "pvp"
+  status      String   // "waiting" | "in_progress" | "finished"
+  maxPlayers  Int      @default(10)
+  currentGame String?  // current game type
+  round       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  players  Player[]
+  rounds   Round[]
+  events   Event[]
+}
+
+model Player {
+  id         String   @id @default(cuid())
+  userId     String
+  matchId    String
+  name       String
+  tokens     Int      @default(10)
+  score      Int      @default(0)
+  accuracy   Float    @default(0)
+  avgTime    Float    @default(0)
+  status     String   @default("safe") // "safe" | "danger" | "eliminated"
+  isHost     Boolean  @default(false)
+  joinOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  user            User           @relation(fields: [userId], references: [id])
+  match           Match          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  gameResults     GameResult[]
+  transactions    Transaction[]
+}
+
+model Round {
+  id        String   @id @default(cuid())
+  matchId   String
+  roundNum  Int
+  gameType  String
+  status    String   // "pending" | "in_progress" | "finished"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  match       Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  gameResults GameResult[]
+}
+
+model GameResult {
+  id        String   @id @default(cuid())
+  roundId   String
+  playerId  String
+  gameType  String
+  score     Int
+  accuracy  Float
+  timeMs    Int
+  rank      Int?
+  tokenChange Int    @default(0)
+  data      String?  // JSON string for game-specific data
+  createdAt DateTime @default(now())
+
+  round  Round   @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  player Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  playerId  String
+  matchId   String
+  type      String   // "earn" | "spend" | "trade" | "bonus" | "penalty"
+  amount    Int
+  reason    String
+  createdAt DateTime @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  matchId   String
+  type      String   // "player_join" | "player_leave" | "game_start" | "game_end" | "elimination" | "hint_used" | "power_used" | "token_change" | "round_start" | "round_end"
+  data      String?  // JSON string
+  createdAt DateTime @default(now())
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+}
